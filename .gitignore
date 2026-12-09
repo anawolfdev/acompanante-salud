@@ -8,3 +8,23 @@ datos/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Copias de seguridad y archivos del Mac
+.DS_Store
+*.bak
+*.bak-*
+
+# Secretos y estado de Cloudflare
+.dev.vars
+.wrangler/
+.venv-workers/
+
+# Respaldos de bases de datos
+*.bak.sql
+*respaldo*.sql
+
+# El piloto se queda en local
+piloto-nube/
+adjuntos-18a/
+tests/test_piloto_nube.py
+tickets/ACS-018B-piloto-nube.md
