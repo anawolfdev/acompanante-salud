@@ -7,20 +7,30 @@ vacunas y pruebas, y te avisa a tiempo con lo que tienes que preparar:
 Está pensada para que la use cualquiera: mensajes cortos, claros y fáciles de escuchar
 con un lector de pantalla.
 
+## Estado
+
+Estamos en fase de prueba. El bot funciona en Telegram y en esta prueba solo se usan datos inventados.
+Los avisos no están garantizados y no dan consejos médicos. Son un recordatorio; lo que diga el médico es lo que manda.
+El piloto en la nube se mantiene en privado de momento.
+
 ## Qué hace ya (etapa 1, versión 0.1)
 
 - Apunta citas, analíticas, vacunas y pruebas, con fecha, hora, lugar y lo que hay que preparar.
-- Calcula los avisos: uno **2 días antes** (a las 10:00) y otro **el mismo día** (a las 7:30,
-  o una hora antes si la cita es muy temprano).
+- Calcula tres avisos: uno **2 días antes** (a las 10:00), otro **la noche antes** (a las 21:00)
+  si hay que ir en ayunas, y otro **el mismo día** (a las 7:30, o una hora antes si la cita es muy temprano).
 - Escribe los avisos en lenguaje sencillo, con la lista de preparación numerada y sin emojis,
   para que se oigan bien con un lector de pantalla.
 - No repite un aviso que ya se mandó.
 - Puede mandar los avisos por Telegram (gratis) o enseñarlos en pantalla para probar.
 - Tiene preparada la conexión con una IA gratuita (Gemini, Groq, OpenRouter u Ollama),
   que se cambia desde el archivo `.env` sin tocar código.
+- También apunta la tensión, los medicamentos y el historial de salud, y tareas que se repiten
+  cada semana (como tomarse la tensión).
+- Puede leer la foto del papel de una cita para ayudar a apuntarla.
+- En Telegram, puedes cambiar o borrar citas, tomas de tensión, medicamentos y entradas del
+  historial con botones.
 
-Lo que falta (tensión, recordatorios semanales, foto del papel de la cita…) está en la carpeta
-`tickets/`, en orden.
+Las ideas para más adelante están en `docs/hoja-de-ruta.md`.
 
 ## Ponerlo en marcha en 5 pasos
 
@@ -138,7 +148,7 @@ acompanante/        el código
   ia.py             conexión con la IA gratuita (cambiable)
   textos.py         fechas y horas en español
 tests/              las pruebas automáticas
-tickets/            el trabajo que falta, en orden
+tickets/            el plan de trabajo, en orden
 deploy/             plantilla para que el bot arranque solo en el Mac
 scripts/            instalar y quitar ese arranque automático
 GUIA.md             la guía paso a paso desde cero
@@ -147,9 +157,10 @@ docs/               hoja de ruta
 
 ## Privacidad
 
-- Tus citas se guardan solo en tu ordenador, en `datos/salud.db`. Esa carpeta no se sube a GitHub.
+- En esta versión, tus citas se guardan solo en tu ordenador, en `datos/salud.db`. Esa carpeta no se sube a GitHub.
 - Las claves (Telegram, IA) van en `.env`, que tampoco se sube.
 - Para probar la parte de IA, usa papeles de ejemplo o tapa tus datos personales.
+- El piloto que se prueba en la nube es privado y usa solo datos inventados.
 
 ## Hoja de ruta
 
