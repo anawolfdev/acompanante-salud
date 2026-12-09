@@ -26,7 +26,6 @@ El piloto en la nube se mantiene en privado de momento.
   que se cambia desde el archivo `.env` sin tocar código.
 - También apunta la tensión, los medicamentos y el historial de salud, y tareas que se repiten
   cada semana (como tomarse la tensión).
-- Puede leer la foto del papel de una cita para ayudar a apuntarla.
 - En Telegram, puedes cambiar o borrar citas, tomas de tensión, medicamentos y entradas del
   historial con botones.
 
