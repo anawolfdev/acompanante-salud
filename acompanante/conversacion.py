@@ -215,6 +215,21 @@ CAMBIO_SIN_CONFIRMAR = (
     "Para confirmar el cambio, escribe solo sí.\n"
     "Si quieres otra hora, pide el cambio otra vez."
 )
+BORRADO_SIN_CONFIRMAR = (
+    "No he borrado nada.\n"
+    "Vuelve a pedir el borrado.\n"
+    "Cuando te pregunte, escribe solo sí."
+)
+GUARDADO_SIN_CONFIRMAR = (
+    "No he guardado la cita.\n"
+    "Vuelve a pedirla con los datos correctos.\n"
+    "Cuando te pregunte, escribe solo sí."
+)
+CITAS_SIN_CONFIRMAR = (
+    "No he guardado las citas.\n"
+    "Vuelve a pedirlas con los datos correctos.\n"
+    "Cuando te pregunte, escribe solo sí."
+)
 NO_CAMBIADA = "No la he cambiado. No se ha cambiado nada."
 CAMBIO_SIN_DATOS = (
     "No sé qué cita quieres cambiar o cuándo.\n"
@@ -1286,12 +1301,14 @@ def _responder_frase(
         if imagen is None and ahora >= solicitud.expira:
             _solicitudes_borrado.pop(clave, None)
             return Respuesta(BOTON_CADUCADO)
-        if imagen is None and _primera_palabra(texto) in ("sí", "si", "s"):
+        if imagen is None and _es_si_completo(texto):
             return _resolver_solicitud(con, clave, solicitud, False, ahora)
-        if imagen is None and _primera_palabra(texto) in ("no", "n"):
+        if imagen is None and _es_no_completo(texto):
             return _resolver_solicitud(con, clave, solicitud, True, ahora)
         # Si escribe otra cosa o manda una foto, se olvida el borrado.
         _solicitudes_borrado.pop(clave, None)
+        if imagen is None:
+            return Respuesta(BORRADO_SIN_CONFIRMAR)
 
     pendiente_cambio = _cambios_pendientes.pop(clave, None)
     if pendiente_cambio:
@@ -1310,15 +1327,19 @@ def _responder_frase(
     pendiente = _pendientes.pop(clave, None)
 
     if pendiente:
-        if imagen is None and _primera_palabra(texto) in ("sí", "si", "s"):
+        if imagen is None and _es_si_completo(texto):
             for cita in pendiente:
                 db.guardar_cita(con, cita)
             if len(pendiente) == 1:
                 return _texto_cita_guardada(pendiente[0])
             return _texto_citas_guardadas(pendiente)
-        if imagen is None and _primera_palabra(texto) in ("no", "n"):
+        if imagen is None and _es_no_completo(texto):
             return NO_GUARDADA
-        # Si escribe otra cosa o manda una foto, se entiende como una cita nueva.
+        if imagen is None:
+            if len(pendiente) == 1:
+                return Respuesta(GUARDADO_SIN_CONFIRMAR)
+            return Respuesta(CITAS_SIN_CONFIRMAR)
+        # Si manda una foto, se olvida la propuesta y se entiende como una cita nueva.
 
     if cfg.ia_proveedor in ("", "ninguno"):
         return IA_NO_ACTIVADA

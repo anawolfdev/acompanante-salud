@@ -8,9 +8,12 @@ from acompanante.conversacion import (
     ANADIR_PIDE_FECHA,
     ANADIR_PIDE_LUGAR,
     ANADIR_PIDE_TITULO,
+    BORRADO_SIN_CONFIRMAR,
     BOTON_CADUCADO,
     CAMBIO_SIN_CONFIRMAR,
+    CITAS_SIN_CONFIRMAR,
     FALTAN_DATOS,
+    GUARDADO_SIN_CONFIRMAR,
     HISTORIAL_CABECERA,
     HISTORIAL_PIDE_DESCRIPCION,
     HISTORIAL_PIDE_FECHA,
@@ -372,6 +375,53 @@ def test_anadir_varias_citas_separadas_por_punto_y_coma(cfg):
     assert [cita.lugar for cita in citas] == ["Vigo", "Vigo"]
 
 
+@pytest.mark.parametrize(
+    "frase", ["Sí, pero a las once", "Sí, confirmo", "No, espera", "¿Y a las 10:00?"]
+)
+def test_cita_nueva_con_duda_no_se_guarda_y_olvida_la_propuesta(cfg, frase):
+    con = db.conectar(cfg.ruta_bd)
+    propuesta = responder(
+        con, cfg, "/añadir Analítica | 12/11/2026 8:30", ahora=momento_borrado()
+    )
+    assert "8:30" in propuesta
+
+    respuesta = responder(con, cfg, frase, ahora=momento_borrado(1))
+    # Aunque después escriba «sí», la propuesta antigua ya no se aplica.
+    responder(con, cfg, "sí", ahora=momento_borrado(2))
+    assert db.listar_citas(con) == []
+
+    # Una petición nueva sí se puede confirmar con la hora corregida.
+    responder(
+        con, cfg, "/añadir Analítica | 12/11/2026 11:00", ahora=momento_borrado(3)
+    )
+    guardada = responder(con, cfg, "sí", ahora=momento_borrado(4))
+    citas = db.listar_citas(con)
+    con.close()
+
+    assert respuesta == GUARDADO_SIN_CONFIRMAR
+    assert "Cita guardada:" in guardada
+    assert [(cita.titulo, cita.fecha_hora) for cita in citas] == [
+        ("Analítica", datetime(2026, 11, 12, 11, 0))
+    ]
+
+
+def test_varias_citas_con_duda_no_se_guardan_y_olvidan_la_propuesta(cfg):
+    con = db.conectar(cfg.ruta_bd)
+    responder(
+        con,
+        cfg,
+        "añadir Médico | 12/11/2026 8:30 ; Dentista | 15/11/2026 10:00",
+        ahora=momento_borrado(),
+    )
+    respuesta = responder(con, cfg, "Sí, espera", ahora=momento_borrado(1))
+    responder(con, cfg, "sí", ahora=momento_borrado(2))
+    citas = db.listar_citas(con)
+    con.close()
+
+    assert respuesta == CITAS_SIN_CONFIRMAR
+    assert citas == []
+
+
 def guardar_cita_de_ejemplo(cfg):
     con = db.conectar(cfg.ruta_bd)
     cita = Cita(
@@ -456,6 +506,52 @@ def test_borrar_varias_citas_a_la_vez(cfg):
 
     assert respuesta == "Citas borradas."
     assert titulos == ["Cita pasada", "Cita 2", "Cita 3", "Cita 5"]
+
+
+@pytest.mark.parametrize("tipo", ["citas", "tension", "medicacion", "historial"])
+@pytest.mark.parametrize("frase", ["Sí, espera", "No, espera", "Sí, confirmo"])
+def test_borrado_con_duda_conserva_el_registro_y_olvida_la_peticion(cfg, tipo, frase):
+    con = db.conectar(cfg.ruta_bd)
+    if tipo == "citas":
+        db.guardar_cita(
+            con,
+            Cita(titulo="Analítica", fecha_hora=datetime(2026, 11, 12, 8, 30)),
+        )
+        listar = db.listar_citas
+    elif tipo == "tension":
+        db.guardar_tension(
+            con,
+            Tension(fecha_hora=datetime(2026, 11, 10, 9, 0), alta=120, baja=80),
+        )
+        listar = db.listar_tensiones
+    elif tipo == "medicacion":
+        db.guardar_medicacion(
+            con,
+            Medicacion(nombre="Paracetamol", dosis="1 comprimido", pauta="cada 8 horas"),
+        )
+        listar = db.listar_medicaciones
+    else:
+        db.guardar_entrada_historial(
+            con,
+            EntradaHistorial(descripcion="Analítica", fecha=date(2026, 11, 9)),
+        )
+        listar = db.listar_historial
+
+    accion = "cita" if tipo == "citas" else tipo
+    propuesta = responder_callback(
+        con, cfg, f"borrar_{accion}:1", ahora=momento_borrado()
+    )
+    confirmar, _ = comprobar_botones_borrado(propuesta, tipo)
+    respuesta = responder(con, cfg, frase, ahora=momento_borrado(1))
+    # Aunque después escriba «sí», la petición antigua ya no se aplica.
+    responder(con, cfg, "sí", ahora=momento_borrado(2))
+    boton_antiguo = responder_callback(con, cfg, confirmar, ahora=momento_borrado(3))
+    quedan = listar(con)
+    con.close()
+
+    assert respuesta == BORRADO_SIN_CONFIRMAR
+    assert len(quedan) == 1
+    assert boton_antiguo == BOTON_CADUCADO
 
 
 def test_cambiar_ensena_la_cita_actual_y_la_nueva_y_pide_confirmacion(cfg):
