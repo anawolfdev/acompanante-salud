@@ -62,8 +62,6 @@ def momentos_de_aviso(cita: Cita, cfg: Config) -> dict[str, datetime]:
 
 def texto_aviso(cita: Cita, ahora: datetime, tipo: str = "") -> str:
     """Mensaje claro, sin emojis ni abreviaturas, pensado para lectores de pantalla."""
-    if not tipo and necesita_ayunas(cita) and (cita.fecha_hora.date() - ahora.date()).days == 1:
-        tipo = "vispera"
     que = cita.titulo or TIPOS[cita.tipo]
     relativo = cuando(cita.fecha_hora.date(), ahora.date())
     lineas = [
@@ -71,8 +69,6 @@ def texto_aviso(cita: Cita, ahora: datetime, tipo: str = "") -> str:
         f"{relativo.capitalize()}, {fecha_larga(cita.fecha_hora)}, a las "
         f"{hora_texto(cita.fecha_hora)}: {que}.",
     ]
-    if tipo == "vispera":
-        lineas.append("No comas nada más hasta después de la cita.")
     if cita.lugar:
         lineas.append(f"Dónde: {cita.lugar}.")
     if cita.preparacion:
