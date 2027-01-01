@@ -21,6 +21,18 @@ from acompanante.notificador import ErrorDeEnvio, NotificadorTelegram
 RAIZ = Path(__file__).resolve().parents[1]
 PATRON_TELEGRAM = re.compile(r"(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?!\w)")
 PATRON_CLAVE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+CARPETAS_SEGURAS = {"acompanante", "scripts", "tests"}
+CARPETAS_IGNORADAS = {
+    ".git",
+    ".venv",
+    "venv",
+    "datos",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".wrangler",
+    ".venv-workers",
+}
 
 
 def archivos_versionados(raiz: Path) -> list[str]:
@@ -32,20 +44,35 @@ def archivos_versionados(raiz: Path) -> list[str]:
     return [os.fsdecode(ruta) for ruta in resultado.stdout.split(b"\0") if ruta]
 
 
+def archivos_seguros(raiz: Path) -> list[Path]:
+    archivos = [
+        ruta
+        for ruta in sorted(raiz.glob("*"))
+        if ruta.is_file()
+        and not ruta.is_symlink()
+        and not ruta.name.startswith(".")
+    ]
+    for nombre in sorted(CARPETAS_SEGURAS):
+        carpeta = raiz / nombre
+        if not carpeta.is_dir() or carpeta.is_symlink():
+            continue
+        for ruta in sorted(carpeta.rglob("*")):
+            if not ruta.is_file() or ruta.is_symlink():
+                continue
+            relativa = ruta.relative_to(raiz)
+            if set(relativa.parts) & CARPETAS_IGNORADAS or any(
+                parte.startswith(".") for parte in relativa.parts
+            ):
+                continue
+            archivos.append(ruta)
+    return sorted(set(archivos))
+
+
 def buscar_tokens_reales(raiz: Path) -> list[str]:
     if shutil.which("git") and (raiz / ".git").exists():
         rutas = [raiz / ruta for ruta in archivos_versionados(raiz)]
     else:
-        rutas = [
-            ruta
-            for ruta in raiz.rglob("*")
-            if ruta.is_file()
-            and not any(
-                parte in {".git", ".venv", "datos", "__pycache__"}
-                for parte in ruta.parts
-            )
-            and ruta.name != ".env"
-        ]
+        rutas = archivos_seguros(raiz)
     encontrados = []
     for ruta in rutas:
         try:
@@ -174,6 +201,25 @@ def test_detector_encuentra_token_en_archivo_con_tilde(tmp_path):
         check=True,
     )
     assert buscar_tokens_reales(tmp_path) == ["revisión.txt"]
+
+
+def test_sin_git_deja_fuera_las_carpetas_privadas(tmp_path):
+    token = "123456789:" + ("B" * 35)
+    privadas = (
+        "piloto-nube/prueba.txt",
+        "datos/prueba.txt",
+        "tests/datos/prueba.txt",
+        "tests/.oculta/prueba.txt",
+    )
+    for relativa in privadas:
+        ruta = tmp_path / relativa
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(f"TOKEN={token}\n", encoding="utf-8")
+
+    permitida = tmp_path / "tests" / "prueba.txt"
+    permitida.write_text(f"TOKEN={token}\n", encoding="utf-8")
+
+    assert buscar_tokens_reales(tmp_path) == [str(Path("tests") / "prueba.txt")]
 
 
 def test_no_se_usan_eval_exec_ni_ordenes_del_sistema_en_la_app():
